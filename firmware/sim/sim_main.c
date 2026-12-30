@@ -41,7 +41,7 @@ static void usage(void)
            "  --zoom F           window scale (default: fit the screen height, at most 1)\n"
            "  --nvs FILE         settings store (default: sim_nvs.txt next to the .exe)\n"
            "  --script \"CMDS\"    scripted input, ';'-separated, coordinates in display pixels (720x1280):\n"
-           "                     wait MS | tap X Y | hold X Y MS | resize W H | shot FILE.bmp | quit\n"
+           "                     wait MS | tap X Y | hold X Y MS | lux N | resize W H | shot FILE.bmp | quit\n"
            "  --verbose          log every HTTP request\n");
 }
 
@@ -145,6 +145,11 @@ static void script_timer(lv_timer_t *t)
             s_step_until = now + (uint32_t)ms;
             ESP_LOGI(TAG, "script: hold %d,%d for %d ms", x, y, ms);
             return;
+        }
+        if (sscanf(cmd, "lux %d", &x) == 1) {  // like moving the light sensor slider
+            g_sim.lux = (float)x;
+            ESP_LOGI(TAG, "script: light sensor %d lx", x);
+            continue;
         }
         if (sscanf(cmd, "resize %d %d", &x, &y) == 2) {  // like dragging the window edge
             SDL_SetWindowSize(lv_sdl_window_get_window(s_disp), x, y);

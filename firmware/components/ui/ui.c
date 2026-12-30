@@ -1068,7 +1068,7 @@ static lv_obj_t *s_buzzer_icon, *s_doorbell_icon;  // Material Design Icons glyp
 // UTF-8 of mdi:alarm-bell (buzzer in the intercom; MDI has no "-off" variant, the slash is drawn by
 // icon_strike_cb) and mdi:bell / mdi:bell-off (doorbell)
 static char s_glyph_buzzer[5], s_glyph_bell[5], s_glyph_bell_off[5];
-static bool s_buzzer_on = true;    // Fermax buzzer rings (OC2 not energised)
+static bool s_buzzer_on = true;    // Fermax buzzer rings (not muted by OC2)
 static bool s_doorbell_on = true;  // Zigbee doorbell: only a state, Home Assistant switches the device
 static lv_obj_t *s_bell_popup;     // long press: one icon button each
 static lv_obj_t *s_pop_buzzer_btn, *s_pop_doorbell_btn;
@@ -1215,7 +1215,7 @@ static void bell_refresh(void)
 static void buzzer_set(bool on, bool save)
 {
     s_buzzer_on = on;
-    fermax_io_set_buzzer_mute(!on);  // OC2 is normally-closed: muting energises it
+    fermax_io_set_buzzer_mute(!on);  // fermax_io picks the level for the relay type
     ha_mqtt_report_buzzer(on);
     if (save) {
         save_u8("bell", on);  // key from when there was only the buzzer
