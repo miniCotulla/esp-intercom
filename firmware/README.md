@@ -263,6 +263,15 @@ Configurable under **Fermax 4+N interface** in menuconfig.
 | OC1 door opener | 47 | 37 |
 | OC2 buzzer mute | 48 | 39 |
 
+**Relay type of OC2:** set on the device under Settings → Präferenzen → **Klingelrelais** (saved in NVS, `fermax/relay_no`), so the release builds work with both types:
+
+| Relay | Setting | GPIO48 high | ESP off or booting |
+|---|---|---|---|
+| Normally closed (Öffner, NC), e.g. CPC1117N | off (default) | muted | bell rings (fail-safe) |
+| Normally open (Schließer, NO), e.g. Grove M281 | on | rings | **bell is silent** |
+
+With the right setting, the bell button, the saved state and Home Assistant show the same thing for both types. With a normally-open relay the bell stays silent while the ESP is off, crashed, restarting (also during an update) or booting, until the setting is loaded early in the start-up. The setting has to match the hardware; with the wrong one the bell rings when it is shown as muted and the other way round. It isn't a Home Assistant entity, because it describes the wiring and changing it remotely would only invert the bell.
+
 The original handset stays connected for calls and talking, so the ESP needs only these two outputs. Schematic (KiCad 10, together with the light sensor): [`hardware/interface`](../hardware/interface/esp-intercom-interface.kicad_sch).
 
 ![Interface schematic](../docs/images/interface-schematic.svg)

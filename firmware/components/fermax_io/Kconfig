@@ -5,8 +5,12 @@ menu "Fermax 4+N interface"
         default 47
 
     config FERMAX_GPIO_BUZZER_MUTE
-        int "GPIO: OC2 buzzer mute (form-B PhotoMOS, high = muted, header pin 39)"
+        int "GPIO: OC2 buzzer mute (header pin 39)"
         default 48
+        help
+            Normally-closed relay (form-B PhotoMOS, default): high = muted. Normally-open
+            relay: high = rings. The relay type is set on the device (Settings ->
+            Präferenzen), not here, so one build works for both.
 
     config FERMAX_DOOR_PULSE_DEFAULT_MS
         int "Default door opener pulse (ms)"

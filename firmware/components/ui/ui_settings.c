@@ -18,6 +18,7 @@
 #include "nvs.h"
 #include "ambient.h"
 #include "ambient_adapt.h"
+#include "fermax_io.h"
 #include "ha_mqtt.h"
 #include "ota.h"
 
@@ -744,6 +745,15 @@ static void on_icons_switch(lv_event_t *e)
 }
 
 // --------------------------------------------------------------------------
+// Relay type of the buzzer mute output (OC2): saved and applied by fermax_io
+// --------------------------------------------------------------------------
+
+static void on_relay_switch(lv_event_t *e)
+{
+    fermax_io_set_buzzer_normally_open(lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED));
+}
+
+// --------------------------------------------------------------------------
 // Pages
 // --------------------------------------------------------------------------
 
@@ -1082,6 +1092,26 @@ static void build_disp(void)
         lv_obj_set_height(s_bl_reset, 64);
         bl_refresh_widgets();
     }
+
+    // Which relay mutes the Fermax buzzer: has to match the hardware, set once.
+    lv_obj_t *r = card(s_disp);
+    label(r, g_ui_font.body, COLOR_MUTED, "Klingelrelais");
+    lv_obj_t *row = plain_row(r);
+    lv_obj_t *sw = lv_switch_create(row);
+    lv_obj_set_size(sw, 96, 50);
+    lv_obj_set_style_bg_color(sw, lv_color_hex(COLOR_ACCENT), LV_PART_INDICATOR | LV_STATE_CHECKED);
+    if (fermax_io_buzzer_normally_open()) {
+        lv_obj_add_state(sw, LV_STATE_CHECKED);
+    }
+    lv_obj_add_event_cb(sw, on_relay_switch, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_t *lbl = label(row, g_ui_font.body, COLOR_TEXT, "Relais ist ein Schließer (NO)");
+    lv_obj_set_flex_grow(lbl, 1);
+    lv_obj_t *note = label(r, g_ui_font.small, COLOR_MUTED,
+                           "Aus: Öffner (NC), z. B. CPC1117N\n"
+                           "Ein: Schließer (NO), z. B. Grove M281. Die Klingel bleibt dann stumm, "
+                           "solange das Gerät aus ist oder startet.");
+    lv_obj_set_width(note, lv_pct(100));
+    lv_label_set_long_mode(note, LV_LABEL_LONG_MODE_WRAP);
 }
 
 // ---- Verbindungen page ----

@@ -86,6 +86,9 @@ void app_main(void)
 
     // 2. Persistent storage (Wi-Fi driver needs it).
     nvs_init();
+    // Bell relay type: as early as possible, a normally-open relay keeps the bell silent until
+    // here. The UI restores the saved bell state later.
+    fermax_io_load_relay_type();
 
     // 3. Display + touch + LVGL (Waveshare BSP).
     bsp_display_cfg_t cfg = {
