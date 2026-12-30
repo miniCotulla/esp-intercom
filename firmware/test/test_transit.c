@@ -11,6 +11,7 @@
 #include "mdi_icons.h"
 #include "ota.h"
 #include "http_date.h"
+#include "fermax_relay.h"
 
 static int g_failures;
 static int g_checks;
@@ -807,6 +808,16 @@ static void test_http_date(void)
     CHECK(!http_date_parse(NULL, &t));
 }
 
+static void test_fermax_relay(void)
+{
+    // Normally closed (default): energised = muted, off = rings (fail-safe).
+    CHECK(fermax_mute_level(false, true) == 1);
+    CHECK(fermax_mute_level(false, false) == 0);
+    // Normally open: inverted, off = silent.
+    CHECK(fermax_mute_level(true, true) == 0);
+    CHECK(fermax_mute_level(true, false) == 1);
+}
+
 int main(int argc, char **argv)
 {
     const char *fixtures = argc > 1 ? argv[1] : "test/fixtures";
@@ -815,6 +826,7 @@ int main(int argc, char **argv)
     test_board_merge();
     test_ota_version();
     test_http_date();
+    test_fermax_relay();
     test_wl(fixtures);
     test_wl_traffic_info(fixtures);
     test_oebb(fixtures);
