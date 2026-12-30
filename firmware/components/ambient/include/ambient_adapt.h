@@ -11,7 +11,8 @@
 // - Short-term hold: right after an adjustment the chosen value is kept exactly, as long as
 //   the light stays within a factor of about 1.6 of the light at that moment.
 // - Hysteresis: a new target only after the light has changed by more than about 20 % for a
-//   while: 2 s when it gets brighter, 10 s when it gets darker (no flicker from shadows).
+//   while: 2 s when it gets brighter, 10 s when it gets darker (no flicker from shadows), but
+//   also 2 s when it drops to less than a quarter (lights switched off).
 
 #include <stdbool.h>
 #include <stdint.h>

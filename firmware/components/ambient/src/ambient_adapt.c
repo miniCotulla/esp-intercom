@@ -7,6 +7,8 @@
 #define HYST_BAND   0.08f   // log10 units: about 20 %
 #define BRIGHTEN_MS 2000u
 #define DARKEN_MS   10000u
+#define BIG_DROP    0.60f   // log10 units: light down to less than a quarter (lights off)
+#define DARKEN_FAST_MS 2000u
 #define OFF_SCALE   1000.0f
 
 // Light level on the curve's axis; the bins sit at x = 0, 1, 2, 3, 4 (0, 9, 99, 999, 9999 lx).
@@ -169,7 +171,8 @@ int adapt_update(adapt_t *a, float lux, uint32_t dt_ms)
         a->out_ms = 0;
     }
     a->out_ms += dt_ms;
-    if (a->out_ms < (dir > 0 ? BRIGHTEN_MS : DARKEN_MS)) {
+    const uint32_t wait = dir > 0 ? BRIGHTEN_MS : (d < -BIG_DROP ? DARKEN_FAST_MS : DARKEN_MS);
+    if (a->out_ms < wait) {
         return a->target;
     }
     a->hold = false;

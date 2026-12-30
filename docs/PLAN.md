@@ -69,6 +69,8 @@ The mechanical buzzer is the metal coil assembly on the right.
 ### 1.3 Interface board (ESP ↔ Fermax), fully isolated
 
 > **Current build (decided 2026-12-01):** only **OC1 (door opener)** and **OC2 (buzzer mute)** are built. The original handset stays connected and keeps handling calls and talking, so OC3, OC4 and the audio path below are not built for now. KiCad schematic of what is built (OC1, OC2 and the VEML7700): [`hardware/interface`](../hardware/interface/esp-intercom-interface.kicad_sch). There, OC2 sits in series with the buzzer coil inside the handset (one buzzer lead cut and taken out to J3).
+>
+> **Parts (decided 2026-12-05):** OC1 and OC2 are two **Seeed Grove Optocoupler Relay (M281)** modules: SSR 1 Form A (normally open), 60 V / 1 A, AC and DC, LED driver on the module, powered from 3.3 V, CTR high = relay closed. Because OC2 is normally open too, Settings → Präferenzen → **Klingelrelais** must be set to Schließer (NO): GPIO48 high = relay closed = bell rings, low = muted. A 10 kΩ pull-up keeps the bell on during reset and in the bootloader. Trade-off: without power on the ESP board the bell stays silent (the form-B design below would keep ringing). The descriptions below are the original plan.
 
 ```
                  ESP side (3.3 V, USB-powered)  ┆  Fermax side (4+N lines)
@@ -122,7 +124,7 @@ Header pins chosen to avoid the P4 strapping pins (GPIO34–38) and anything the
 | Function | GPIO | Header pin | Direction |
 |---|---|---|---|
 | OC1 door opener | GPIO47 | 37 | out, active high |
-| OC2 buzzer mute | GPIO48 | 39 | out, active high = muted (normally-open relay: high = rings) |
+| OC2 buzzer mute (built: M281, normally open) | GPIO48 | 39 | out, normally-open relay: high = bell rings, low = muted (10 kΩ pull-up); normally-closed relay: high = muted |
 | OC3 call detect | GPIO46 | 35 | in, active low, pull-up |
 | OC4 hook / audio connect | GPIO32 | 31 | out, active high |
 | I2S2 MCLK | GPIO21 | 15 | out |
@@ -154,8 +156,8 @@ These numbers fix the OC1/OC4 ratings, the OC3 resistor, the audio attenuator an
 | Qty | Part | Note |
 |---|---|---|
 | 1 | Waveshare ESP32-P4-WIFI6-Touch-LCD-5 | |
-| 2 | TLP241A or AQY212EH (PhotoMOS, form A) | OC1 door, OC4 hook |
-| 1 | CPC1117N / AQY412EH (PhotoMOS, form B) | OC2 buzzer mute, fail-safe |
+| 2 | Seeed Grove Optocoupler Relay (M281) | OC1 door, OC2 bell (built) |
+| 1 | TLP241A or AQY212EH (PhotoMOS, form A) | OC4 hook (later) |
 | 1 | LTV-814 / PC814 (AC-input opto) | OC3 call detect |
 | 1 | Original Fermax buzzer coil (reused from the old handset) | fail-safe bell |
 | 2 | 600:600 Ω audio isolation transformer | door audio in/out |
@@ -315,7 +317,7 @@ IDLE ──(OC3 call detected)──► RINGING ──(tap "Answer")──► TA
 ### 3.3 Intercom I/O and safety
 
 - All outputs are configured before Wi-Fi and the display start. The hardware pull-downs keep OC1 and OC4 open during reset.
-- OC2 is form B: if the ESP is dead, the building bell still rings through the original buzzer. With a normally-open relay (setting **Klingelrelais**) it doesn't. The relay type is loaded from NVS right after start-up, before the saved bell state is restored.
+- OC2 as planned is form B: if the ESP is dead, the building bell still rings through the original buzzer. With a normally-open relay (setting **Klingelrelais**, as built with the M281) it doesn't: without power on the ESP board the bell stays silent. The 10 kΩ pull-up keeps it on during reset and in the bootloader; from the start of the firmware until the relay type is loaded from NVS (right after start-up, before the saved bell state is restored) it is silent for a moment.
 - A watchdog releases OC1 and OC4 if the state machine stalls.
 - Every call and door opening is logged (timestamp, source) in an NVS/SD ring buffer.
 
