@@ -94,6 +94,7 @@ The four channels:
   - While the ESP is off, crashed or rebooting, the opto is de-energised and the bell still rings, so this is **fail-safe**.
   - The ESP energises the opto to mute the bell (night mode, "do not disturb", or when it plays its own chime instead).
   - Candidates: CPC1117N, AQY412EH, TLP4227G.
+  - A **normally-open** relay (form A, e.g. Grove M281) also works: set Settings → Präferenzen → **Klingelrelais** to Schließer (NO), and the firmware inverts the output. It is **not fail-safe**: the bell is silent while the ESP is off, crashed or booting.
   - This is the "toggle the buzzer" channel from the original idea.
 - **OC3, call detect (input):** AC-input opto (LTV-814 / PC814) across 4 ↔ 3 with a series resistor.
   - 9–12 V AC buzzer call: about 1.2 kΩ ½ W, giving roughly 10–15 mA.
@@ -111,7 +112,7 @@ The four channels:
 
 General rules:
 
-- Every LED drive gets a 100 kΩ pull-down, so outputs stay off during boot/reset (OC2's off state means the bell rings, which is fine).
+- Every LED drive gets a 100 kΩ pull-down, so outputs stay off during boot/reset (OC2's off state means the bell rings, which is fine; with a normally-open relay it means silent).
 - No connection between ESP ground and Fermax ground (terminal 3). The ESP gets its own USB power supply.
 
 ### 1.4 GPIO allocation
@@ -121,7 +122,7 @@ Header pins chosen to avoid the P4 strapping pins (GPIO34–38) and anything the
 | Function | GPIO | Header pin | Direction |
 |---|---|---|---|
 | OC1 door opener | GPIO47 | 37 | out, active high |
-| OC2 buzzer mute | GPIO48 | 39 | out, active high = muted |
+| OC2 buzzer mute | GPIO48 | 39 | out, active high = muted (normally-open relay: high = rings) |
 | OC3 call detect | GPIO46 | 35 | in, active low, pull-up |
 | OC4 hook / audio connect | GPIO32 | 31 | out, active high |
 | I2S2 MCLK | GPIO21 | 15 | out |
@@ -314,7 +315,7 @@ IDLE ──(OC3 call detected)──► RINGING ──(tap "Answer")──► TA
 ### 3.3 Intercom I/O and safety
 
 - All outputs are configured before Wi-Fi and the display start. The hardware pull-downs keep OC1 and OC4 open during reset.
-- OC2 is form B: if the ESP is dead, the building bell still rings through the original buzzer.
+- OC2 is form B: if the ESP is dead, the building bell still rings through the original buzzer. With a normally-open relay (setting **Klingelrelais**) it doesn't. The relay type is loaded from NVS right after start-up, before the saved bell state is restored.
 - A watchdog releases OC1 and OC4 if the state machine stalls.
 - Every call and door opening is logged (timestamp, source) in an NVS/SD ring buffer.
 
