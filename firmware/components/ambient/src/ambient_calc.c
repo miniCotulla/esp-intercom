@@ -74,6 +74,21 @@ int ambient_brightness_for_lux(float lux)
     return (int)lroundf(ambient_curve_pct(lux));
 }
 
+float ambient_ramp(float current, float target, uint32_t dt_ms)
+{
+    const float diff = target - current;
+    const float dist = diff < 0 ? -diff : diff;
+    const float dt = (float)dt_ms / 1000.0f;
+    float step = dist * dt / 0.6f;  // exponential approach
+    if (step < 4.0f * dt) {
+        step = 4.0f * dt;  // minimum speed, so the last percent doesn't crawl
+    }
+    if (step >= dist) {
+        return target;
+    }
+    return diff > 0 ? current + step : current - step;
+}
+
 int ambient_brightness_step(int current, int target, int max_step)
 {
     if (target > current + max_step) {

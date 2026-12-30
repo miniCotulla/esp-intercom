@@ -178,13 +178,13 @@ Adafruit VEML7700 breakout on the board's I2C bus (address `0x10`), which it sha
 | SDA | GPIO7 (pin 4) |
 | SCL | GPIO8 (pin 6) |
 
-The sensor is detected at start-up (log: `ambient: VEML7700 found`). It is read every second with automatic range switching (~0–2000 lx fine, up to ~35000 lx coarse). With the sensor, Settings shows the lux value and an **Automatisch** switch; the backlight then follows a log curve (dark room 1–3 %, living room 20–40 %, daylight 100 %), changing at most 3 % per second. Without a sensor everything else works as before.
+The sensor is detected at start-up (log: `ambient: VEML7700 found`). It is read every second with automatic range switching (~0–2000 lx fine, up to ~35000 lx coarse). With the sensor, Settings shows the lux value and an **Automatisch** switch; the backlight then follows a log curve (dark room 1–3 %, living room 20–40 %, daylight 100 %). It glides to a new value: fast while far away, slower near the end (60 % → 5 % in about 3 s). Without a sensor everything else works as before.
 
 Automatic brightness learns from the slider, similar to adaptive brightness on Android phones (`components/ambient/src/ambient_adapt.c`):
 
 - Moving the slider while **Automatisch** is on keeps automatic on. The chosen value is held as long as the light stays within a factor of about 1.6 of the light at that moment, however long that is.
 - The curve learns the value at that light level: the correction is stored for five light ranges (about 0, 10, 100, 1000 and 10000 lx) and only the two ranges around the current light are changed, so an evening adjustment doesn't change daylight. More light never gives a darker screen.
-- A new brightness is only chosen after the light has changed by more than about 20 %: after 2 s when it gets brighter, after 10 s when it gets darker, so shadows don't make it flicker.
+- A new brightness is only chosen after the light has changed by more than about 20 %: after 2 s when it gets brighter, after 10 s when it gets darker, so shadows don't make it flicker. If the light drops to less than a quarter (lights switched off), it reacts after 2 s as well.
 - **Anpassung zurücksetzen** in Settings → Präferenzen goes back to the built-in curve. The learned curve is saved in NVS (`ui/bcurve`).
 
 ## Home Assistant (MQTT)
