@@ -6,6 +6,7 @@
 // Everything here runs in the LVGL task; the Wi-Fi scan runs in its own task inside the net
 // component and is polled.
 
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -18,6 +19,7 @@
 #include "nvs.h"
 #include "ambient.h"
 #include "ambient_adapt.h"
+#include "fermax_io.h"
 #include "ha_mqtt.h"
 #include "ota.h"
 
@@ -524,7 +526,7 @@ static void timer_cb(lv_timer_t *t)
 // --------------------------------------------------------------------------
 
 #define BL_MIN_PCT   0   // 0 % = backlight PWM off (screen dark; touch still works)
-#define BL_AUTO_STEP 3   // max change per second in automatic mode (no flicker)
+#define BL_RAMP_MS   40  // automatic mode: the backlight glides towards the target (ambient_ramp)
 
 static lv_obj_t *s_bl_slider;
 static lv_obj_t *s_bl_value;
@@ -536,6 +538,9 @@ static bool s_bl_auto;         // automatic mode (only with sensor)
 static int s_bl_current = -1;  // what the backlight is set to right now
 static adapt_t s_bl_adapt;     // learned curve, hold and hysteresis
 static int s_bl_reported = -1; // last automatic target sent to Home Assistant
+static int s_bl_target = -1;   // automatic target the ramp glides to (-1 = none)
+static float s_bl_pos;         // ramp position in percent (fractions between duty steps)
+static lv_timer_t *s_bl_ramp;
 
 static void bl_apply(int pct)
 {
@@ -612,6 +617,7 @@ void ui_brightness_set_manual(int pct)
         // Automatic stays on: hold this value while the light stays, and learn it.
         adapt_user_set(&s_bl_adapt, ambient_lux(), s_bl_manual);
         s_bl_reported = s_bl_manual;
+        s_bl_target = s_bl_manual;
     }
     bl_apply(s_bl_manual);
     bl_save();
@@ -634,6 +640,7 @@ void ui_brightness_set_auto(bool on)
         adapt_init(&s_bl_adapt, &curve);
         s_bl_reported = -1;
     } else {
+        s_bl_target = -1;
         bl_apply(s_bl_manual);
     }
     bl_save();
@@ -641,8 +648,25 @@ void ui_brightness_set_auto(bool on)
     ha_mqtt_report_auto_brightness(s_bl_auto);
 }
 
+static void bl_ramp_cb(lv_timer_t *t)
+{
+    const bool dragging = s_bl_slider && lv_obj_has_state(s_bl_slider, LV_STATE_PRESSED);
+    if (!s_bl_auto || s_bl_target < 0 || dragging || fabsf(s_bl_pos - s_bl_current) > 1.0f) {
+        s_bl_pos = (float)s_bl_current;  // set elsewhere (slider, Home Assistant): start from there
+    }
+    if (!s_bl_auto || s_bl_target < 0 || dragging || s_bl_target == s_bl_current) {
+        return;
+    }
+    s_bl_pos = ambient_ramp(s_bl_pos, (float)s_bl_target, BL_RAMP_MS);
+    bl_apply((int)lroundf(s_bl_pos));
+}
+
 void ui_brightness_tick(void)
 {
+    if (s_bl_ramp == NULL) {
+        s_bl_pos = (float)s_bl_current;
+        s_bl_ramp = lv_timer_create(bl_ramp_cb, BL_RAMP_MS, NULL);
+    }
     const float lux = ambient_lux();
     if (lux >= 0) {
         ha_mqtt_report_lux(lux);
@@ -657,8 +681,8 @@ void ui_brightness_tick(void)
     if (s_bl_auto) {
         const int target = adapt_update(&s_bl_adapt, lux, 1000);
         const bool dragging = s_bl_slider && lv_obj_has_state(s_bl_slider, LV_STATE_PRESSED);
+        s_bl_target = dragging ? -1 : target;  // bl_ramp_cb glides there
         if (target >= 0 && !dragging) {
-            bl_apply(ambient_brightness_step(s_bl_current, target, BL_AUTO_STEP));
             if (target != s_bl_reported) {
                 s_bl_reported = target;  // the target, not every step of the ramp
                 ha_mqtt_report_brightness(target);
@@ -741,6 +765,15 @@ static void on_icons_switch(lv_event_t *e)
         nvs_commit(h);
         nvs_close(h);
     }
+}
+
+// --------------------------------------------------------------------------
+// Relay type of the buzzer mute output (OC2): saved and applied by fermax_io
+// --------------------------------------------------------------------------
+
+static void on_relay_switch(lv_event_t *e)
+{
+    fermax_io_set_buzzer_normally_open(lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED));
 }
 
 // --------------------------------------------------------------------------
@@ -1082,6 +1115,26 @@ static void build_disp(void)
         lv_obj_set_height(s_bl_reset, 64);
         bl_refresh_widgets();
     }
+
+    // Which relay mutes the Fermax buzzer: has to match the hardware, set once.
+    lv_obj_t *r = card(s_disp);
+    label(r, g_ui_font.body, COLOR_MUTED, "Klingelrelais");
+    lv_obj_t *row = plain_row(r);
+    lv_obj_t *sw = lv_switch_create(row);
+    lv_obj_set_size(sw, 96, 50);
+    lv_obj_set_style_bg_color(sw, lv_color_hex(COLOR_ACCENT), LV_PART_INDICATOR | LV_STATE_CHECKED);
+    if (fermax_io_buzzer_normally_open()) {
+        lv_obj_add_state(sw, LV_STATE_CHECKED);
+    }
+    lv_obj_add_event_cb(sw, on_relay_switch, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_t *lbl = label(row, g_ui_font.body, COLOR_TEXT, "Relais ist ein Schließer (NO)");
+    lv_obj_set_flex_grow(lbl, 1);
+    lv_obj_t *note = label(r, g_ui_font.small, COLOR_MUTED,
+                           "Aus: Öffner (NC), z. B. CPC1117N\n"
+                           "Ein: Schließer (NO), z. B. Grove M281. Die Klingel bleibt dann stumm, "
+                           "solange das Gerät aus ist oder startet.");
+    lv_obj_set_width(note, lv_pct(100));
+    lv_label_set_long_mode(note, LV_LABEL_LONG_MODE_WRAP);
 }
 
 // ---- Verbindungen page ----

@@ -239,6 +239,17 @@ esp_err_t fermax_io_door_pulse(uint32_t ms)
 
 void fermax_io_set_buzzer_mute(bool mute) { ESP_LOGI("fermax", "buzzer %s", mute ? "muted" : "on"); }
 
+static bool s_relay_no;
+
+void fermax_io_load_relay_type(void) {}
+bool fermax_io_buzzer_normally_open(void) { return s_relay_no; }
+
+void fermax_io_set_buzzer_normally_open(bool normally_open)
+{
+    ESP_LOGI("fermax", "buzzer relay: normally %s", normally_open ? "open" : "closed");
+    s_relay_no = normally_open;
+}
+
 // ---------------------------------------------------------------------------
 // Light sensor (brightness curve itself: the real ambient_calc.c)
 // ---------------------------------------------------------------------------

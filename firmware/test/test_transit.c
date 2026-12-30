@@ -12,6 +12,7 @@
 #include "ota.h"
 #include "http_date.h"
 #include "ha_button.h"
+#include "fermax_relay.h"
 
 static int g_failures;
 static int g_checks;
@@ -604,6 +605,21 @@ static void test_ambient(void)
     CHECK(ambient_brightness_step(10, 50, 3) == 13);
     CHECK(ambient_brightness_step(50, 10, 3) == 47);
     CHECK(ambient_brightness_step(10, 12, 3) == 12);
+
+    // Ramp: fast while far away, never overshoots, 60 -> 5 % in about 3 s (40 ms steps).
+    float pos = 60;
+    int ms = 0;
+    while (pos != 5 && ms < 20000) {
+        const float next = ambient_ramp(pos, 5, 40);
+        CHECK(next <= pos && next >= 5);
+        pos = next;
+        ms += 40;
+    }
+    CHECK(pos == 5);
+    CHECK(ms >= 1500 && ms <= 3500);
+    CHECK(ambient_ramp(10, 10.1f, 40) == 10.1f);       // close: lands exactly, no overshoot
+    CHECK(ambient_ramp(10, 50, 40) > 10.5f);           // far: big step
+    CHECK(ambient_ramp(50, 10, 40) < 49.5f);
 }
 
 /** Feed the same light for ms milliseconds in 1 s ticks; returns the last target. */
@@ -638,6 +654,15 @@ static void test_adapt(void)
     CHECK(adapt_run(&a, 200, 1000) == 40);
     CHECK(adapt_run(&a, 2000, 1000) == 40);             // a short flash of light: no change
     CHECK(adapt_run(&a, 200, 5000) == 40);
+
+    // Lights off (light down to less than a quarter): darker after 2 s, not 10 s.
+    CHECK(adapt_run(&a, 20, 1000) == 40);
+    CHECK(adapt_run(&a, 20, 1000) == ambient_brightness_for_lux(20));
+    // A smaller drop (half) still waits 10 s.
+    adapt_run(&a, 200, 2000);
+    CHECK(a.target == 40);
+    CHECK(adapt_run(&a, 100, 9000) == 40);
+    CHECK(adapt_run(&a, 100, 1000) == ambient_brightness_for_lux(100));
 
     // Manual adjustment: held while the light stays about the same, also for a long time.
     adapt_init(&a, NULL);
@@ -832,6 +857,16 @@ static void test_ha_button(void)
     CHECK(ha_button_icon(HA_BUTTON_STATE_OFF, 0xF0335, 0) == 0xF0335);
 }
 
+static void test_fermax_relay(void)
+{
+    // Normally closed (default): energised = muted, off = rings (fail-safe).
+    CHECK(fermax_mute_level(false, true) == 1);
+    CHECK(fermax_mute_level(false, false) == 0);
+    // Normally open: inverted, off = silent.
+    CHECK(fermax_mute_level(true, true) == 0);
+    CHECK(fermax_mute_level(true, false) == 1);
+}
+
 int main(int argc, char **argv)
 {
     const char *fixtures = argc > 1 ? argv[1] : "test/fixtures";
@@ -841,6 +876,7 @@ int main(int argc, char **argv)
     test_ota_version();
     test_http_date();
     test_ha_button();
+    test_fermax_relay();
     test_wl(fixtures);
     test_wl_traffic_info(fixtures);
     test_oebb(fixtures);

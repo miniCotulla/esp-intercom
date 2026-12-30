@@ -178,13 +178,13 @@ Adafruit VEML7700 breakout on the board's I2C bus (address `0x10`), which it sha
 | SDA | GPIO7 (pin 4) |
 | SCL | GPIO8 (pin 6) |
 
-The sensor is detected at start-up (log: `ambient: VEML7700 found`). It is read every second with automatic range switching (~0–2000 lx fine, up to ~35000 lx coarse). With the sensor, Settings shows the lux value and an **Automatisch** switch; the backlight then follows a log curve (dark room 1–3 %, living room 20–40 %, daylight 100 %), changing at most 3 % per second. Without a sensor everything else works as before.
+The sensor is detected at start-up (log: `ambient: VEML7700 found`). It is read every second with automatic range switching (~0–2000 lx fine, up to ~35000 lx coarse). With the sensor, Settings shows the lux value and an **Automatisch** switch; the backlight then follows a log curve (dark room 1–3 %, living room 20–40 %, daylight 100 %). It glides to a new value: fast while far away, slower near the end (60 % → 5 % in about 3 s). Without a sensor everything else works as before.
 
 Automatic brightness learns from the slider, similar to adaptive brightness on Android phones (`components/ambient/src/ambient_adapt.c`):
 
 - Moving the slider while **Automatisch** is on keeps automatic on. The chosen value is held as long as the light stays within a factor of about 1.6 of the light at that moment, however long that is.
 - The curve learns the value at that light level: the correction is stored for five light ranges (about 0, 10, 100, 1000 and 10000 lx) and only the two ranges around the current light are changed, so an evening adjustment doesn't change daylight. More light never gives a darker screen.
-- A new brightness is only chosen after the light has changed by more than about 20 %: after 2 s when it gets brighter, after 10 s when it gets darker, so shadows don't make it flicker.
+- A new brightness is only chosen after the light has changed by more than about 20 %: after 2 s when it gets brighter, after 10 s when it gets darker, so shadows don't make it flicker. If the light drops to less than a quarter (lights switched off), it reacts after 2 s as well.
 - **Anpassung zurücksetzen** in Settings → Präferenzen goes back to the built-in curve. The learned curve is saved in NVS (`ui/bcurve`).
 
 ## Home Assistant (MQTT)
@@ -300,6 +300,15 @@ Configurable under **Fermax 4+N interface** in menuconfig.
 | OC1 door opener | 47 | 37 |
 | OC2 buzzer mute | 48 | 39 |
 
-The original handset stays connected for calls and talking, so the ESP needs only these two outputs. Schematic (KiCad 10, together with the light sensor): [`hardware/interface`](../hardware/interface/esp-intercom-interface.kicad_sch).
+**Relay type of OC2:** set on the device under Settings → Präferenzen → **Klingelrelais** (saved in NVS, `fermax/relay_no`), so the release builds work with both types:
+
+| Relay | Setting | GPIO48 high | ESP off or booting |
+|---|---|---|---|
+| Normally closed (Öffner, NC), e.g. CPC1117N | off (default) | muted | bell rings (fail-safe) |
+| Normally open (Schließer, NO), e.g. Grove M281 | on | rings | **bell is silent** |
+
+With the right setting, the bell button, the saved state and Home Assistant show the same thing for both types. With a normally-open relay the bell stays silent while the ESP is off, crashed, restarting (also during an update) or booting, until the setting is loaded early in the start-up. The setting has to match the hardware; with the wrong one the bell rings when it is shown as muted and the other way round. It isn't a Home Assistant entity, because it describes the wiring and changing it remotely would only invert the bell.
+
+The original handset stays connected for calls and talking, so the ESP needs only these two outputs. As built, both are Seeed Grove Optocoupler Relay (M281) modules (normally open, CTR high = relay closed), powered from 3.3 V, with OC2 in series with the buzzer coil: **turn the Klingelrelais setting on**. A 10 kΩ pull-up on GPIO48 keeps the bell on during reset and in the bootloader; it is then silent for a moment until the firmware has loaded the setting. Schematic (KiCad 10, together with the light sensor): [`hardware/interface`](../hardware/interface/esp-intercom-interface.kicad_sch).
 
 ![Interface schematic](../docs/images/interface-schematic.svg)

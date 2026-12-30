@@ -28,3 +28,10 @@ float ambient_curve_pct(float lux);
 
 /** Move current towards target by at most max_step (smooth, no flicker). */
 int ambient_brightness_step(int current, int target, int max_step);
+
+/**
+ * One step of the backlight glide towards target (percent) after dt_ms: fast while far away
+ * (time constant 0.6 s), at least 4 %/s near the end, never past the target.
+ * 60 % -> 5 % takes about 3 s.
+ */
+float ambient_ramp(float current, float target, uint32_t dt_ms);
